@@ -2,11 +2,13 @@ const { program } = require('commander');
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const superagent = require('superagent');
 
 program
   .requiredOption('-h, --host <host>', 'адреса сервера')
   .requiredOption('-p, --port <port>', 'порт сервера')
   .requiredOption('-c, --cache <path>', 'шлях до директорії з кешем');
+
 
 program.parse(process.argv);
 const options = program.opts();
@@ -31,16 +33,25 @@ const server = http.createServer(async (req, res) => {
 
   try {
     switch (req.method) {
-      case 'GET':
-        try {
-          const data = await fs.readFile(filePath);
-          res.writeHead(200, { 'Content-Type': 'image/jpeg' });
-          res.end(data);
-        } catch (err) {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('Not Found in cache');
-        }
-        break;
+     case 'GET':
+  try {
+    const data = await fs.readFile(filePath);
+    res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+    res.end(data);
+  } catch (err) {
+    try {
+      console.log(`Кеш порожній. Запитую картинку з http.cat для коду: ${statusCode}`);
+      const response = await superagent.get(`https://http.cat/${statusCode}`);
+      const imageBuffer = response.body;
+      await fs.writeFile(filePath, imageBuffer);
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+      res.end(imageBuffer);
+    } catch (fetchErr) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+    }
+  }
+  break;
 
       case 'PUT':
         let body = [];
