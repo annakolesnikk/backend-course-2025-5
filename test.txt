@@ -1,0 +1,6 @@
+curl https://http.cat/200 --output cat.jpg
+curl -X PUT http://127.0.0.1:3000/200 --data-binary @cat.jpg
+curl http://127.0.0.1:3000/200 --output result.jpg
+curl -X DELETE http://127.0.0.1:3000/200
+curl http://127.0.0.1:3000/200
+curl -X POST http://127.0.0.1:3000/200
