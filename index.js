@@ -20,9 +20,63 @@ async function ensureCacheDir() {
   }
 }
 
-const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Проксі-сервер запущено. Очікуйте реалізацію Частини 2.');
+const server = http.createServer(async (req, res) => {
+  const statusCode = req.url.slice(1);
+  const filePath = path.join(options.cache, `${statusCode}.jpg`);
+
+  if (!/^\d+$/.test(statusCode)) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    return res.end('Invalid status code format');
+  }
+
+  try {
+    switch (req.method) {
+      case 'GET':
+        try {
+          const data = await fs.readFile(filePath);
+          res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+          res.end(data);
+        } catch (err) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('Not Found in cache');
+        }
+        break;
+
+      case 'PUT':
+        let body = [];
+        req.on('data', (chunk) => body.push(chunk));
+        req.on('end', async () => {
+          try {
+            const buffer = Buffer.concat(body);
+            await fs.writeFile(filePath, buffer);
+            res.writeHead(201, { 'Content-Type': 'text/plain' });
+            res.end('Created');
+          } catch (writeErr) {
+            res.writeHead(500);
+            res.end('Error writing file');
+          }
+        });
+        break;
+
+      case 'DELETE':
+        try {
+          await fs.unlink(filePath);
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('Deleted');
+        } catch (err) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('Not Found');
+        }
+        break;
+
+      default:
+        res.writeHead(405, { 'Content-Type': 'text/plain' });
+        res.end('Method Not Allowed');
+    }
+  } catch (error) {
+    res.writeHead(500);
+    res.end('Internal Server Error');
+  }
 });
 
 async function start() {
